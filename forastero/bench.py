@@ -29,7 +29,7 @@ from typing import Any, ClassVar
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.handle import HierarchyObject, SimHandleBase
+from cocotb.handle import HierarchyObject, LogicObject
 from cocotb.task import Task
 from cocotb.triggers import ClockCycles, Event, with_timeout
 
@@ -96,8 +96,8 @@ class BaseBench:
     def __init__(
         self,
         dut: HierarchyObject,
-        clk: SimHandleBase | None = None,
-        rst: SimHandleBase | None = None,
+        clk: LogicObject | None = None,
+        rst: LogicObject | None = None,
         rst_active_high: bool = True,
         clk_drive: bool = True,
         clk_period: float = 1,
@@ -348,9 +348,7 @@ class BaseBench:
         self,
         sequence: tuple[
             BaseSequence,
-            Callable[
-                [logging.Logger, random.Random, SeqArbiter, SimHandleBase, SimHandleBase], None
-            ],
+            Callable[[logging.Logger, random.Random, SeqArbiter, LogicObject, LogicObject], None],
         ],
         blocking: bool = True,
     ) -> Task:

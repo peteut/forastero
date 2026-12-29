@@ -16,8 +16,7 @@ import asyncio
 from random import Random
 from typing import Any, ClassVar
 
-# TODO @intuity: Is there a better type
-from cocotb.handle import SimHandleBase
+from cocotb.handle import LogicObject
 from cocotb.triggers import RisingEdge
 
 from .event import EventEmitter
@@ -45,8 +44,8 @@ class Component(EventEmitter):
         self,
         tb: Any,
         io: BaseIO,
-        clk: SimHandleBase,
-        rst: SimHandleBase,
+        clk: LogicObject,
+        rst: LogicObject,
         random: Random | None = None,
         name: str | None = None,
         blocking: bool = True,

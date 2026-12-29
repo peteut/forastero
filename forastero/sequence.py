@@ -23,12 +23,13 @@ from random import Random
 from typing import Any, ClassVar, Generic, Self, TypeVar
 
 import cocotb
-from cocotb.handle import SimHandleBase
+from cocotb.handle import LogicObject
 from cocotb.triggers import Event, First, Lock
 
 from .component import Component
 from .driver import BaseDriver
 from .event import EventEmitter
+from .io import BaseIO
 
 
 class SeqLock:
@@ -276,15 +277,15 @@ class SeqProxy(EventEmitter, Generic[C]):
             raise Exception(f"Cannot enqueue to '{type(self._component).__name__}'")
 
     @property
-    def clk(self) -> SimHandleBase:
+    def clk(self) -> LogicObject:
         return self._component.clk
 
     @property
-    def rst(self) -> SimHandleBase:
+    def rst(self) -> LogicObject:
         return self._component.rst
 
     @property
-    def io(self) -> SimHandleBase:
+    def io(self) -> BaseIO:
         return self._component.io
 
     def idle(self) -> None:
@@ -420,8 +421,8 @@ class SeqContext:
         log: Logger,
         random: Random,
         arbiter: SeqArbiter,
-        clk: SimHandleBase,
-        rst: SimHandleBase,
+        clk: LogicObject,
+        rst: LogicObject,
     ) -> None:
         self._sequence = sequence
         self._arbiter = arbiter
@@ -600,8 +601,8 @@ class BaseSequence:
             log: Logger,
             random: Random,
             arbiter: SeqArbiter,
-            clk: SimHandleBase,
-            rst: SimHandleBase,
+            clk: LogicObject,
+            rst: LogicObject,
         ):
             # Create a context
             ctx = SeqContext(self, log, random, arbiter, clk, rst)

@@ -19,7 +19,7 @@ from random import Random
 from typing import Any
 
 import cocotb
-from cocotb.handle import SimHandleBase
+from cocotb.handle import LogicObject
 from cocotb.triggers import Event, RisingEdge
 from cocotb.utils import get_sim_time
 
@@ -66,8 +66,8 @@ class BaseDriver(Component):
         self,
         tb: Any,
         io: BaseIO,
-        clk: SimHandleBase,
-        rst: SimHandleBase,
+        clk: LogicObject,
+        rst: LogicObject,
         random: Random | None = None,
         name: str | None = None,
         blocking: bool = True,
