@@ -499,43 +499,10 @@ class BaseBench:
                             wait_after=reset_wait_after,
                         )
                     except Exception as e:
-                        dut._log.error(f"Caught exception during {cls.__name__} construction: {e}")
-                        dut._log.error(traceback.format_exc())
+                        tb._orch_log.error(f"Caught exception during reset: {e}")
+                        tb._orch_log.error(traceback.format_exc())
                         raise e
-
-                    # Log what's going on
-                    tc_name = func.__name__
-                    tb._orch_log.info(f"Preparing testcase {tc_name}")
-
-                    # Check all components have been registered
-                    missing = 0
-                    for comp in Component.COMPONENTS:
-                        if comp not in tb._components.values():
-                            tb._orch_log.error(
-                                f"{type(comp).__name__} '{comp.name}' has "
-                                f"not been registered with the testbench"
-                            )
-                            missing += 1
-                    assert missing == 0, "Some bench components have not been registered"
-
-                    # If clock driving specified, start the clock
-                    if tb.clk_drive:
-                        cocotb.start_soon(Clock(tb.clk, tb.clk_period, unit=tb.clk_units).start())
-
-                    # If reset requested, run the sequence
-                    if reset:
-                        tb._orch_log.info("Resetting the DUT")
-                        try:
-                            await tb.reset(
-                                init=reset_init,
-                                wait_during=reset_wait_during,
-                                wait_after=reset_wait_after,
-                            )
-                        except Exception as e:
-                            tb._orch_log.error(f"Caught exception during reset: {e}")
-                            tb._orch_log.error(traceback.format_exc())
-                            raise e
-                        tb._orch_log.info("DUT reset complete")
+                    tb._orch_log.info("DUT reset complete")
 
                 # Mark ready
                 tb.evt_ready.set()
