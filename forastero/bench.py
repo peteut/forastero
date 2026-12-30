@@ -598,6 +598,8 @@ class BaseBench:
                 _imposter.__module__ = cls.__module__.split(".")[0]
                 _imposter.__name__ = func.__name__ + params_name
                 _imposter.__qualname__ = func.__qualname__ + params_name
+                # Marks of pytest below this decorator, e.g. skipif
+                _imposter.pytestmark = list(getattr(func, "pytestmark", []))
                 mod = inspect.getmodule(_imposter)
                 if len(permutations_dicts) == 1:
                     return cocotb.test(_imposter)
