@@ -348,7 +348,10 @@ class BaseBench:
         self,
         sequence: tuple[
             BaseSequence,
-            Callable[[logging.Logger, random.Random, SeqArbiter, LogicObject, LogicObject], None],
+            Callable[
+                [logging.Logger, random.Random, SeqArbiter, LogicObject, LogicObject],
+                Coroutine[Any, Any, None],
+            ],
         ],
         blocking: bool = True,
     ) -> Task:
