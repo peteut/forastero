@@ -153,7 +153,7 @@ class Channel:
             assert isinstance(transaction, BaseTransaction)
             self._q_mon.push(transaction)
 
-    def push_reference(self, *transactions: BaseException) -> None:
+    def push_reference(self, *transactions: BaseTransaction) -> None:
         """
         Push one or more captured transactions into the reference (model) queue.
 
@@ -365,7 +365,7 @@ class FunnelChannel(Channel):
     def reference_depth(self) -> int:
         return sum(x.level for x in self._q_ref.values())
 
-    def push_reference(self, queue: str, *transactions: BaseException) -> None:
+    def push_reference(self, queue: str, *transactions: BaseTransaction) -> None:
         """
         Push one or more captured transactions into a given reference (model)
         queue.

@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterable
 from enum import Enum, auto
 from logging import Logger
 from random import Random
-from typing import Any, ClassVar, Generic, Self, TypeVar
+from typing import Any, ClassVar, Generic, Self, TypeVar, Callable
 
 import cocotb
 from cocotb.handle import LogicObject
@@ -41,17 +41,17 @@ class SeqLock:
     """
 
     # Locks for components
-    _COMPONENT_LOCKS: ClassVar[dict[Component, Self]] = {}
+    _COMPONENT_LOCKS: ClassVar[dict[Component, "SeqLock"]] = {}
     # Named locks
-    _NAMED_LOCKS: ClassVar[dict[str, Self]] = {}
+    _NAMED_LOCKS: ClassVar[dict[str, "SeqLock"]] = {}
 
     def __init__(self, name: str) -> None:
         self._name = name
         self._lock = Lock()
-        self._locked_by: BaseSequence | None = None
+        self._locked_by: SeqContext | None = None
 
     @classmethod
-    def get_component_lock(cls, comp: Component) -> Self:
+    def get_component_lock(cls, comp: Component) -> "SeqLock":
         """
         Retrieve the shared lock for a specific component.
 
@@ -65,7 +65,7 @@ class SeqLock:
             return lock
 
     @classmethod
-    def get_named_lock(cls, name: str) -> Self:
+    def get_named_lock(cls, name: str) -> "SeqLock":
         """
         Retrieve a shared named lock (distinct from all component locks).
 
@@ -79,23 +79,23 @@ class SeqLock:
             return lock
 
     @classmethod
-    def get_all_component_locks(cls) -> Iterable[tuple[Component, Self]]:
+    def get_all_component_locks(cls) -> Iterable[tuple[Component, "SeqLock"]]:
         """Return a list of all known component locks"""
         yield from cls._COMPONENT_LOCKS.items()
 
     @classmethod
-    def get_all_named_locks(cls) -> Iterable[tuple[str, Self]]:
+    def get_all_named_locks(cls) -> Iterable[tuple[str, "SeqLock"]]:
         """Return a list of all known named locks"""
         yield from cls._NAMED_LOCKS.items()
 
     @classmethod
-    def get_all_locks(cls) -> Iterable[Self]:
+    def get_all_locks(cls) -> Iterable["SeqLock"]:
         """Return a list of all known locks"""
         yield from cls._COMPONENT_LOCKS.values()
         yield from cls._NAMED_LOCKS.values()
 
     @classmethod
-    def count_all_locks(cls) -> Iterable[Self]:
+    def count_all_locks(cls) -> int:
         """Return the total number of locks"""
         return len(cls._COMPONENT_LOCKS) + len(cls._NAMED_LOCKS)
 
@@ -146,7 +146,7 @@ class SeqRandomVariable:
     :param choices:   Make a random selection from a list of choices
     """
 
-    SUFFIXES: ClassVar[tuple[str]] = ("bit_width", "range", "choices")
+    SUFFIXES: ClassVar[tuple[str, ...]] = ("bit_width", "range", "choices")
 
     def __init__(
         self,
@@ -185,7 +185,7 @@ class SeqRandomVariable:
             ), "Choices must be a tuple of at least one value"
 
     @property
-    def varnames(self) -> tuple[str]:
+    def varnames(self) -> list[str]:
         return [self.name] + [f"{self.name}_{s}" for s in self.SUFFIXES]
 
     def randomise(
@@ -200,7 +200,7 @@ class SeqRandomVariable:
             return random.getrandbits(bit_width)
         elif range is not None:
             if all(isinstance(x, int) for x in range):
-                return random.randrange(*range)
+                return random.randrange(*range) # type: ignore
             else:
                 return random.uniform(*range)
         elif choices is not None:
@@ -210,11 +210,11 @@ class SeqRandomVariable:
             return random.getrandbits(self.bit_width)
         elif self.range is not None:
             if all(isinstance(x, int) for x in self.range):
-                return random.randrange(*self.range)
+                return random.randrange(*self.range) # type: ignore
             else:
                 return random.uniform(*self.range)
         elif self.choices is not None:
-            return random.choices(self.choices)
+            return random.choice(self.choices)
         # Should not get here!
         raise Exception("Failed to select a randomisation method")
 
@@ -288,9 +288,9 @@ class SeqProxy(EventEmitter, Generic[C]):
     def io(self) -> BaseIO:
         return self._component.io
 
-    def idle(self) -> None:
+    async def idle(self) -> None:
         """Forward idle through to the wrapped component"""
-        return self._component.idle()
+        await self._component.idle()
 
 
 class SeqContextEvent(Enum):
@@ -497,8 +497,7 @@ class BaseSequence:
     :param fn: The sequencing function being wrapped
     """
 
-    REGISTRY: ClassVar[dict[Callable, "BaseSequence"]] = {}
-    LOCKS: ClassVar[dict[str, SeqLock]] = defaultdict(SeqLock)
+    REGISTRY: ClassVar[dict[int, "BaseSequence"]] = {}
 
     def __init__(self, fn: Callable, auto_lock: bool = False) -> None:
         # Ensure that this wrapper is unique for the sequencing function
@@ -519,7 +518,7 @@ class BaseSequence:
         return self._fn.__name__
 
     @classmethod
-    def register(cls, fn: Callable | Self) -> Self:
+    def register(cls, fn: Callable | Self) -> "BaseSequence":
         """
         Uniquely wrap a sequencing function inside a BaseSequence, returning the
         shared instance on future invocations.
@@ -667,7 +666,7 @@ class BaseSequence:
         return self, _inner
 
 
-def sequence(auto_lock: bool = False) -> BaseSequence:
+def sequence(auto_lock: bool = False) -> Callable[[Callable], BaseSequence]:
     """
     Decorator used to wrap a sequencing function, for now there are no arguments
     and the argument pattern is just a placeholder for future extension.
@@ -678,7 +677,7 @@ def sequence(auto_lock: bool = False) -> BaseSequence:
     :returns:         Wrapped sequence
     """
 
-    def _inner(fn: Callable) -> Callable:
+    def _inner(fn: Callable) -> BaseSequence:
         seq = BaseSequence.register(fn)
         seq.auto_lock = auto_lock
         return seq
@@ -686,7 +685,7 @@ def sequence(auto_lock: bool = False) -> BaseSequence:
     return _inner
 
 
-def requires(req_name: str, req_type: Any | None = None) -> BaseSequence:
+def requires(req_name: str, req_type: Any | None = None) -> Callable[[Callable], BaseSequence]:
     """
     Decorator used to add a requirement on a driver/monitor or an arbitrarily
     named lock to a sequencing function.
@@ -696,7 +695,7 @@ def requires(req_name: str, req_type: Any | None = None) -> BaseSequence:
     :returns:        Wrapped sequence
     """
 
-    def _inner(fn: Callable) -> Callable:
+    def _inner(fn: Callable) -> BaseSequence:
         if req_type is None:
             return BaseSequence.register(fn).add_lock(req_name)
         else:
@@ -710,7 +709,7 @@ def randarg(
     bit_width: int | None = None,
     range: tuple[int | float, int | float] | None = None,  # noqa: A002
     choices: tuple[Any] | None = None,
-) -> BaseSequence:
+) -> Callable[[Callable], BaseSequence]:
     """
     Decorator used to add a randomised argument to a sequence definition, that
     can be randomised in a number of different ways. Only one method of
@@ -723,7 +722,7 @@ def randarg(
     :returns:         Wrapped sequence
     """
 
-    def _inner(fn: Callable) -> Callable:
+    def _inner(fn: Callable) -> BaseSequence:
         return BaseSequence.register(fn).add_randarg(
             name=name, bit_width=bit_width, range=range, choices=choices
         )
