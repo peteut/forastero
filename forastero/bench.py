@@ -30,17 +30,10 @@ from typing import Any, ClassVar
 import cocotb
 from cocotb.clock import Clock
 from cocotb.handle import HierarchyObject, LogicObject
+from cocotb.logging import SimLogFormatter, SimTimeContextFilter
+from cocotb.simtime import TimeUnit
 from cocotb.task import Task
-from cocotb.triggers import ClockCycles, Event, with_timeout
-
-# Support for cocotb 2.X
-try:
-    from cocotb.logging import SimLogFormatter, SimTimeContextFilter
-    from cocotb.triggers import SimTimeoutError
-# Fallback for cocotb 1.X
-except ImportError:
-    from cocotb.log import SimLogFormatter, SimTimeContextFilter
-    from cocotb.result import SimTimeoutError
+from cocotb.triggers import ClockCycles, Event, SimTimeoutError, with_timeout
 
 from .component import Component
 from .driver import BaseDriver
@@ -74,7 +67,7 @@ class BaseBench:
     """
 
     TEST_REQ_PARAMS: ClassVar[dict[Any, list[tuple[str, Callable[[str], Any]]]]] = defaultdict(list)
-    PARAM_FILE_PATH: ClassVar[str] = os.environ.get("TEST_PARAMS", None)
+    PARAM_FILE_PATH: ClassVar[str | None] = os.environ.get("TEST_PARAMS", None)
     PARAM_DEFAULTS: ClassVar[dict[str, Any]] = {
         # Random seed
         "seed": 0,
@@ -101,20 +94,21 @@ class BaseBench:
         rst_active_high: bool = True,
         clk_drive: bool = True,
         clk_period: float = 1,
-        clk_units: str = "ns",
+        clk_units: TimeUnit = "ns",
     ) -> None:
         # Hold a pointer to the DUT
         self.dut = dut
         # Promote clock & reset
-        self.clk = clk
-        self.rst = rst
+        # NOTE: Without them, a bench can neither reset nor shut down by itself
+        self.clk: LogicObject = clk  # pyright: ignore[reportAttributeAccessIssue]
+        self.rst: LogicObject = rst  # pyright: ignore[reportAttributeAccessIssue]
 
         self.rst_active_high = rst_active_high
 
         # Clock driving
         self.clk_drive = clk_drive
         self.clk_period = clk_period
-        self.clk_units = clk_units
+        self.clk_units: TimeUnit = clk_units
         # Alias logging methods
         self.log = logging.getLogger("tb")
         self.debug = self.log.debug
@@ -244,7 +238,7 @@ class BaseBench:
     def register(
         self,
         name: str,
-        comp_or_coro: Component | Coroutine = None,
+        comp_or_coro: Component | Coroutine,
         scoreboard: bool = True,
         sb_queues: list[str] | tuple[str] | None = None,
         sb_filter: Callable | None = None,
@@ -602,7 +596,9 @@ class BaseBench:
                 _imposter.__name__ = func.__name__ + params_name
                 _imposter.__qualname__ = func.__qualname__ + params_name
                 # Marks of pytest below this decorator, e.g. skipif
-                _imposter.pytestmark = list(getattr(func, "pytestmark", []))
+                _imposter.pytestmark = list(  # pyright: ignore[reportFunctionMemberAccess]
+                    getattr(func, "pytestmark", [])
+                )
                 # Where func is: pytest and cocotb look for the permutations there
                 mod = inspect.getmodule(func)
                 if len(permutations_dicts) == 1:

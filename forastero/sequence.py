@@ -218,7 +218,7 @@ class SeqRandomVariable:
         raise Exception("Failed to select a randomisation method")
 
 
-C = TypeVar("C")
+C = TypeVar("C", bound=Component)
 
 
 class SeqProxy(EventEmitter, Generic[C]):
@@ -345,6 +345,7 @@ class SeqArbiter:
                 pre_queue, pre_free = len(self._queue), available.copy()
                 # Schedule as many sequences as possible
                 scheduled = []
+                locks: list[SeqLock] = []
                 for idx in order:
                     # Pickup the entry
                     ctx, locks, evt = self._queue[idx]

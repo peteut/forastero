@@ -46,4 +46,4 @@ pythonpath = ["."]
 
 [tool.pyright]
 include = ["forastero"]
-exclude = ["forastero/sequence.py", "forastero/bench.py"]  # not yet
+pythonVersion = "3.11"
