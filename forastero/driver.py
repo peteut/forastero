@@ -50,6 +50,7 @@ T = TypeVar("T", bound=BaseTransaction)
 class EnqueuedIterable(Generic[T]):
     iterator: Iterator[T]
     wait_for: DriverEvent | None
+    event: Event | None
 
 
 class BaseDriver(Component, Generic[T]):
@@ -102,7 +103,10 @@ class BaseDriver(Component, Generic[T]):
         :param transaction: Transaction to queue, must inherit from BaseTransaction,
                             or be an iterable which yields BaseTransaction
         :param wait_for:    When defined, this will return an event that can be
-                            monitored for a given transaction event occurring
+                            monitored for a given transaction event occurring.
+                            An iterable counts as a whole: PRE_DRIVE is set just
+                            before its first transaction is driven, POST_DRIVE
+                            once it's exhausted, so after the last one
         """
         f_event, c_event = None, None
         if wait_for is not None:
@@ -119,7 +123,7 @@ class BaseDriver(Component, Generic[T]):
         # Handle a transaction iterable
         elif isinstance(transaction, Iterable):
             # Wrap iterable in EnqueuedIterable
-            entry = EnqueuedIterable(iterator=iter(transaction), wait_for=wait_for)
+            entry = EnqueuedIterable(iter(transaction), wait_for, c_event)
         # Bail
         else:
             raise TypeError(
@@ -139,7 +143,7 @@ class BaseDriver(Component, Generic[T]):
     async def _get_from_queue(self) -> T:
         """
         Fetch next item from the queue.
-        Process iterables and add events to yielded BaseTransaction
+        Process iterables and set their events
         """
         while True:
             await self._queue.wait_for_not_empty()
@@ -148,8 +152,8 @@ class BaseDriver(Component, Generic[T]):
                 await self._queue.pop()
                 return obj
             else:
-                # obj is an EnqueuedIterable - yield from iterable, append events (if any)
-                # and pop from queue when exhausted
+                # obj is an EnqueuedIterable - yield from iterable and pop from queue
+                # when exhausted
                 while True:
                     try:
                         next_item = next(obj.iterator)
@@ -158,14 +162,21 @@ class BaseDriver(Component, Generic[T]):
                                 "Transaction objects should inherit from BaseTransaction",
                                 f" unlike {next_item}",
                             )
-                        # If wait_for is set, attach to the transaction
-                        if obj.wait_for is not None and isinstance(next_item, BaseTransaction):
+                        # The first transaction carries the event for PRE_DRIVE
+                        if obj.event is not None and obj.wait_for is DriverEvent.PRE_DRIVE:
                             next_item._f_event = obj.wait_for
-                            next_item._c_event = Event()
+                            next_item._c_event = obj.event
+                            obj.event = None
                         return next_item
                     except StopIteration:
                         # Remove the exhausted EnqueuedIterable from the queue
                         await self._queue.pop()
+                        # NOTE: The iterable is lazy, so only now it's known that the
+                        #       previous transaction was the last one. No time has
+                        #       passed since. Without any transaction, this also
+                        #       applies to PRE_DRIVE
+                        if obj.event is not None:
+                            obj.event.set()
                         # After popping, break to outer loop to process the new front item
                         break
 

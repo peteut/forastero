@@ -184,6 +184,10 @@ async def random(tb: Testbench, log: SimLog):
         ).wait()
 ```
 
+This also works for an iterable of transactions, which counts as a whole: the
+event is set just before the first transaction is driven (`PRE_DRIVE`), or after
+the last one (`POST_DRIVE`).
+
 ---
 
 ::: forastero.driver.BaseDriver
