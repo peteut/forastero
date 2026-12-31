@@ -113,7 +113,7 @@ class SeqLock:
         :param context: Reference to the sequence context claiming the lock
         """
         assert isinstance(context, SeqContext)
-        if self._lock.locked and self._locked_by is context:
+        if self.locked and self._locked_by is context:
             return
         else:
             await self._lock.acquire()
@@ -127,12 +127,11 @@ class SeqLock:
                         the lock
         """
         assert isinstance(context, SeqContext)
-        if self._lock.locked:
-            assert self._locked_by is context, f"Illegal attempt to unlock {self._name}"
-            self._locked_by = None
-            self._lock.release()
-            # Raise unlock event
-            SeqContext.SEQ_SHARED_EVENT.publish(SeqContextEvent.UNLOCKED, None)
+        assert self._locked_by is context, f"Illegal attempt to unlock {self._name}"
+        self._locked_by = None
+        self._lock.release()
+        # Raise unlock event
+        SeqContext.SEQ_SHARED_EVENT.publish(SeqContextEvent.UNLOCKED, None)
 
 
 class SeqRandomVariable:
@@ -244,7 +243,7 @@ class SeqProxy(EventEmitter, Generic[C]):
 
     @property
     def _holds_lock(self) -> bool:
-        return self._lock._lock.locked and self._lock._locked_by is self._context
+        return self._lock.locked and self._lock._locked_by is self._context
 
     def _event_callback(self, comp: Component, event: Enum, obj: Any) -> None:
         """
@@ -255,7 +254,7 @@ class SeqProxy(EventEmitter, Generic[C]):
         :param event: The event being emitted
         :param obj:   The event object
         """
-        if not self._lock._lock.locked or self._holds_lock:
+        if not self._lock.locked or self._holds_lock:
             self.publish(event, obj)
 
     def enqueue(self, *args: Any, **kwds: Any) -> Event | None:

@@ -13,6 +13,7 @@
 # limitations under the License.
 
 from .driver_busy import *  # noqa: F403
+from .proxy_events import *  # noqa: F403
 from .random import *  # noqa: F403
 from .random_iterable import *  # noqa: F403
 from .sequences import *  # noqa: F403
