@@ -22,7 +22,7 @@ yappi = "^1.6.0"
 mkdocs = "^1.6.1"
 mkdocs-material = "^9.6.9"
 mkdocstrings = {extras = ["python"], version = "^0.29.0"}
-ruff = "^0.7.2"
+ruff = "0.7.4"  # exact, devenv.nix takes it for the git hook
 pre-commit = "^3.6.2"
 pytest = "^8.1.1"
 
