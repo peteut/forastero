@@ -13,14 +13,13 @@
 # limitations under the License.
 
 import logging
-from asyncio import Lock
 from collections import defaultdict
 from collections.abc import Callable
 from enum import Enum, auto
 from logging import Logger
 
 import cocotb
-from cocotb.triggers import First, RisingEdge, Timer
+from cocotb.triggers import First, Lock, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 from .monitor import BaseMonitor, MonitorEvent
@@ -286,9 +285,12 @@ class Channel:
                 f"{self.monitor_depth} items but is ignored by the draining mode"
             )
         # Wait for the lock to ensure a comparison is not still underway
-        await self._lock.acquire()
-        # Release the lock (in case we call drain multiple times)
-        self._lock.release()
+        # NOTE: If the drain policy ignores captured transactions, the lock is held
+        #       until their reference arrives, which may never happen
+        if self.monitor_depth == 0:
+            await self._lock.acquire()
+            # Release the lock (in case we call drain multiple times)
+            self._lock.release()
 
     def report(self) -> None:
         """

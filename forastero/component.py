@@ -12,12 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import asyncio
 from random import Random
 from typing import Any, ClassVar
 
 from cocotb.handle import LogicObject
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import Lock, RisingEdge
 
 from .event import EventEmitter
 from .io import BaseIO
@@ -66,7 +65,7 @@ class Component(EventEmitter):
         self.name = name or type(self).__name__
         self.blocking = blocking
         self.log = self.tb.fork_log(type(self).__name__.lower(), self.name)
-        self._lock = asyncio.Lock()
+        self._lock = Lock()
         Component.COMPONENTS.append(self)
 
     async def ready(self) -> None:
