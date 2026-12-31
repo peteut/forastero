@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterable
 from enum import Enum, auto
 from logging import Logger
 from random import Random
-from typing import Any, ClassVar, Generic, Self, TypeVar, Callable
+from typing import Any, ClassVar, Generic, Self, TypeVar
 
 import cocotb
 from cocotb.handle import LogicObject
@@ -161,7 +161,7 @@ class SeqRandomVariable:
         self.choices = choices
         # Sanity checks
         assert len(name) > 0, "Variable name cannot be an empty string"
-        assert not name.endswith("_bitwidth"), "Variable name must not end with '_bitwidth'"
+        assert not name.endswith("_bit_width"), "Variable name must not end with '_bit_width'"
         assert not name.endswith("_range"), "Variable name must not end with '_range'"
         assert not name.endswith("_choices"), "Variable name must not end with '_choices'"
         assert (
@@ -199,7 +199,7 @@ class SeqRandomVariable:
             return random.getrandbits(bit_width)
         elif range is not None:
             if all(isinstance(x, int) for x in range):
-                return random.randrange(*range) # type: ignore
+                return random.randrange(*range)  # type: ignore
             else:
                 return random.uniform(*range)
         elif choices is not None:
@@ -209,7 +209,7 @@ class SeqRandomVariable:
             return random.getrandbits(self.bit_width)
         elif self.range is not None:
             if all(isinstance(x, int) for x in self.range):
-                return random.randrange(*self.range) # type: ignore
+                return random.randrange(*self.range)  # type: ignore
             else:
                 return random.uniform(*self.range)
         elif self.choices is not None:
