@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import dataclasses
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from enum import Enum, auto
 from random import Random
 from typing import Any
@@ -45,8 +45,8 @@ class DriverStatistics:
 
 @dataclasses.dataclass()
 class EnqueuedIterable:
-    iterable: Iterable
-    wait_for: DriverEvent
+    iterator: Iterator[BaseTransaction]
+    wait_for: DriverEvent | None
 
 
 class BaseDriver(Component):
@@ -74,7 +74,7 @@ class BaseDriver(Component):
     ) -> None:
         super().__init__(tb, io, clk, rst, random, name, blocking)
         self.stats = DriverStatistics()
-        self._queue: Queue[BaseTransaction] = Queue()
+        self._queue: Queue[BaseTransaction | EnqueuedIterable] = Queue()
         cocotb.start_soon(self._driver_loop())
 
     @property
@@ -104,16 +104,18 @@ class BaseDriver(Component):
         if wait_for is not None:
             f_event = wait_for
             c_event = Event()
+        entry: BaseTransaction | EnqueuedIterable
         # Handle a pure transaction
         if isinstance(transaction, BaseTransaction):
             # Does this transaction need an event?
             if wait_for is not None:
                 transaction._f_event = f_event
                 transaction._c_event = c_event
+            entry = transaction
         # Handle a transaction iterable
         elif isinstance(transaction, Iterable):
             # Wrap iterable in EnqueuedIterable
-            transaction = EnqueuedIterable(iterable=transaction, wait_for=wait_for)
+            entry = EnqueuedIterable(iterator=iter(transaction), wait_for=wait_for)
         # Bail
         else:
             raise TypeError(
@@ -121,11 +123,11 @@ class BaseDriver(Component):
                 f"an iterable unlike {transaction}"
             )
         # Queue up the transaction with no delay
-        self._queue.push(transaction)
+        self._queue.push(entry)
         # Notify any enqueue subscribers
-        self.publish(DriverEvent.ENQUEUE, transaction)
+        self.publish(DriverEvent.ENQUEUE, entry)
         # Immediately set event if waiting for enqueue
-        if f_event is DriverEvent.ENQUEUE:
+        if c_event is not None and f_event is DriverEvent.ENQUEUE:
             c_event.set()
         # Return the cocotb Event
         return c_event
@@ -139,16 +141,14 @@ class BaseDriver(Component):
             await self._queue.wait_for_not_empty()
             obj = self._queue.peek()
             if isinstance(obj, BaseTransaction):
-                obj = await self._queue.pop()
+                await self._queue.pop()
                 return obj
             else:
                 # obj is an EnqueuedIterable - yield from iterable, append events (if any)
                 # and pop from queue when exhausted
                 while True:
                     try:
-                        if not hasattr(obj, "_iterator"):
-                            obj._iterator = iter(obj.iterable)
-                        next_item = next(obj._iterator)
+                        next_item = next(obj.iterator)
                         if not isinstance(next_item, BaseTransaction):
                             raise TypeError(
                                 "Transaction objects should inherit from BaseTransaction",
@@ -182,14 +182,14 @@ class BaseDriver(Component):
             obj.timestamp = get_sim_time(unit="ns")
             # Notify any pre-drive subscribers
             self.publish(DriverEvent.PRE_DRIVE, obj)
-            if obj._f_event is DriverEvent.PRE_DRIVE:
+            if obj._c_event is not None and obj._f_event is DriverEvent.PRE_DRIVE:
                 obj._c_event.set()
             # Drive the transaction
             await self.drive(obj)
             self.stats.dequeued += 1
             # Notify any post-drive subscribers
             self.publish(DriverEvent.POST_DRIVE, obj)
-            if obj._f_event is DriverEvent.POST_DRIVE:
+            if obj._c_event is not None and obj._f_event is DriverEvent.POST_DRIVE:
                 obj._c_event.set()
             # Release the lock
             self.release()

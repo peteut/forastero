@@ -23,31 +23,33 @@ from cocotb.triggers import Event
 
 
 class DataEvent(Event):
-    def __init__(self, *args, **kwds):
-        super().__init__(*args, **kwds)
-        self.payload = None
+    """An event which carries data for those waiting for it"""
 
-    def set(self, data=None):
-        super().set()
+    def __init__(self) -> None:
+        super().__init__()
+        self.payload: Any = None
+
+    def set(self, data: Any = None) -> None:
         self.payload = data
+        super().set()
 
     @property
-    def data(self):
+    def data(self) -> Any:
         """Alias for the event payload."""
         return self.payload
 
     @data.setter
-    def data(self, value):
-        self.payload = value
+    def data(self, new_data: Any) -> None:
+        self.payload = new_data
 
 
 class EventEmitter:
     """Core support for publishing events and subscribing to them"""
 
     def __init__(self) -> None:
-        self._handlers = defaultdict(list)
+        self._handlers: defaultdict[Enum | str, list[Callable]] = defaultdict(list)
         self._ready = DataEvent()
-        self._waiting = defaultdict(list)
+        self._waiting: defaultdict[Enum, list[DataEvent]] = defaultdict(list)
 
     def subscribe(self, event: Enum, callback: Callable) -> None:
         """

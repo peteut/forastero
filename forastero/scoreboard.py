@@ -365,7 +365,9 @@ class FunnelChannel(Channel):
     def reference_depth(self) -> int:
         return sum(x.level for x in self._q_ref.values())
 
-    def push_reference(self, queue: str, *transactions: BaseTransaction) -> None:
+    def push_reference(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, queue: str, *transactions: BaseTransaction
+    ) -> None:
         """
         Push one or more captured transactions into a given reference (model)
         queue.
@@ -390,11 +392,12 @@ class FunnelChannel(Channel):
         await self._q_mon.wait_for_not_empty()
         # Once a monitor transaction arrives, lock out the drain procedure
         await self._lock.acquire()
+        queues = list(self._q_ref.values())
         # Peek at the front of all of the queues
         while True:
             next_mon = self._q_mon.peek()
             any_empty = False
-            for queue in self._q_ref.values():
+            for queue in queues:
                 any_empty = any_empty or (queue.level == 0)
                 if queue.level > 0 and queue.peek() == next_mon:
                     await self._q_mon.pop()
@@ -404,7 +407,7 @@ class FunnelChannel(Channel):
             # NOTE: This will just pop the final queue in order to report miscompare
             if not any_empty:
                 await self._q_mon.pop()
-                next_ref = await queue.pop()
+                next_ref = await queues[-1].pop()
                 return next_mon, next_ref
             # Wait for a reference object to be pushed to any queue
             await First(*(x.on_push_event.wait() for x in self._q_ref.values()))

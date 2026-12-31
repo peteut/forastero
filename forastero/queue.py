@@ -1,26 +1,35 @@
-from typing import Any
+from typing import Generic, TypeVar, overload
 
-from cocotb.triggers import Event
+from cocotb.triggers import Event, Trigger
 
 
 class QueueEmptyError(Exception):
     pass
 
 
-class Queue:
+T = TypeVar("T")
+
+
+class Queue(Generic[T]):
     """
     A custom queue implementation that allows peeking onto the head of the queue,
     which assists with the implementation of funnel-type channels.
     """
 
     def __init__(self) -> None:
-        self._entries = []
-        self._on_push = None
+        self._entries: list[T] = []
+        self._on_push: Event | None = None
 
     def __len__(self) -> int:
         return self.level
 
-    def __getitem__(self, key) -> Any:
+    @overload
+    def __getitem__(self, key: int) -> T: ...
+
+    @overload
+    def __getitem__(self, key: slice) -> list[T]: ...
+
+    def __getitem__(self, key: int | slice) -> T | list[T]:
         return self._entries[key]
 
     @property
@@ -38,7 +47,7 @@ class Queue:
             self._on_push = Event()
         return self._on_push
 
-    def push(self, data: Any) -> None:
+    def push(self, data: T) -> None:
         """
         Push an entry into the queue, notifying any observers that have
         registered an 'on-push' event.
@@ -50,7 +59,7 @@ class Queue:
             self._on_push.set()
         self._on_push = None
 
-    async def pop(self, index: int = 0) -> Any:
+    async def pop(self, index: int = 0) -> T:
         """
         Pop an entry from the queue, if necessary blocking until one is available.
 
@@ -61,7 +70,7 @@ class Queue:
             await self.wait()
         return self._entries.pop(index)
 
-    def wait(self) -> None:
+    def wait(self) -> Trigger:
         """Register an 'on-push' event and wait for it to be set by a push"""
         return self.on_push_event.wait()
 
@@ -70,7 +79,7 @@ class Queue:
         if self.level == 0:
             await self.wait()
 
-    def peek(self) -> Any:
+    def peek(self) -> T:
         if len(self._entries) == 0:
             raise QueueEmptyError()
         return self._entries[0]

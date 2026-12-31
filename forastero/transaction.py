@@ -32,7 +32,7 @@ class BaseTransaction:
     :param _c_event:  The cocotb Event to trigger when _f_event is reached
     """
 
-    timestamp: int = dataclasses.field(
+    timestamp: float = dataclasses.field(
         default_factory=lambda: get_sim_time(unit="ns"), compare=False
     )
 
@@ -54,7 +54,7 @@ class BaseTransaction:
         if field == "timestamp":
             return f"{value} ns"
         elif isinstance(value, Enum):
-            return f"{value.name} ({int(value)})"
+            return f"{value.name} ({value.value})"
         elif isinstance(value, int):
             return f"0x{value:X}"
         elif hasattr(value, "__int__"):
