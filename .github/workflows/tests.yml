@@ -38,6 +38,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install poetry
           poetry install --with dev
+      - name : Run Unit Tests
+        shell: bash
+        run  : poetry run pytest
       - name : Run Arbiter Strict Example
         shell: bash
         run  : |

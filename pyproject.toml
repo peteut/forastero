@@ -40,6 +40,9 @@ ignore = [
     "RUF012", # Mutable class attributes should be annotated with `typing.ClassVar`
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.pyright]
 include = ["forastero"]
 exclude = ["forastero/sequence.py", "forastero/bench.py"]  # not yet
