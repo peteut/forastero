@@ -1,6 +1,11 @@
-{ ...
+{ pkgs
+, ...
 }:
 {
+  packages = builtins.attrValues
+    {
+      inherit (pkgs) verilator;
+    };
   # https://devenv.sh/languages/
   languages.python = {
     enable = true;
