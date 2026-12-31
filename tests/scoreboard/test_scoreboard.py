@@ -50,7 +50,10 @@ def results(tmp_path_factory) -> dict[str, ET.Element]:
     runner = get_runner(os.environ.get("SIM", "verilator"))
     runner.build(sources=[HERE / "empty.sv"], hdl_toplevel="empty", build_dir=build_dir)
     results_xml = build_dir / "results.xml"
-    python_path = os.pathsep.join([str(HERE), os.environ.get("PYTHONPATH", "")])
+    # For the simulator: a process of its own, without pytest's pythonpath
+    python_path = os.pathsep.join(
+        [str(HERE), str(HERE.parents[1]), os.environ.get("PYTHONPATH", "")]
+    )
     try:
         runner.test(
             hdl_toplevel="empty",
