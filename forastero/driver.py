@@ -16,7 +16,7 @@ import dataclasses
 from collections.abc import Iterable, Iterator
 from enum import Enum, auto
 from random import Random
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 import cocotb
 from cocotb.handle import LogicObject
@@ -43,16 +43,20 @@ class DriverStatistics:
     dequeued: int = 0
 
 
+T = TypeVar("T", bound=BaseTransaction)
+
+
 @dataclasses.dataclass()
-class EnqueuedIterable:
-    iterator: Iterator[BaseTransaction]
+class EnqueuedIterable(Generic[T]):
+    iterator: Iterator[T]
     wait_for: DriverEvent | None
 
 
-class BaseDriver(Component):
+class BaseDriver(Component, Generic[T]):
     """
     Component for driving transactions onto an interface matching the
-    implementation's signalling protocol.
+    implementation's signalling protocol. Drivers for one type of transaction
+    can name it, e.g. BaseDriver[StreamTransaction], for the sake of type checkers.
 
     :param tb:      Handle to the testbench
     :param io:      Handle to the BaseIO interface
@@ -74,7 +78,7 @@ class BaseDriver(Component):
     ) -> None:
         super().__init__(tb, io, clk, rst, random, name, blocking)
         self.stats = DriverStatistics()
-        self._queue: Queue[BaseTransaction | EnqueuedIterable] = Queue()
+        self._queue: Queue[T | EnqueuedIterable[T]] = Queue()
         cocotb.start_soon(self._driver_loop())
 
     @property
@@ -89,7 +93,7 @@ class BaseDriver(Component):
 
     def enqueue(
         self,
-        transaction: BaseTransaction | Iterable[BaseTransaction],
+        transaction: T | Iterable[T],
         wait_for: DriverEvent | None = None,
     ) -> Event | None:
         """
@@ -104,7 +108,7 @@ class BaseDriver(Component):
         if wait_for is not None:
             f_event = wait_for
             c_event = Event()
-        entry: BaseTransaction | EnqueuedIterable
+        entry: T | EnqueuedIterable[T]
         # Handle a pure transaction
         if isinstance(transaction, BaseTransaction):
             # Does this transaction need an event?
@@ -132,7 +136,7 @@ class BaseDriver(Component):
         # Return the cocotb Event
         return c_event
 
-    async def _get_from_queue(self) -> BaseTransaction:
+    async def _get_from_queue(self) -> T:
         """
         Fetch next item from the queue.
         Process iterables and add events to yielded BaseTransaction
@@ -194,7 +198,7 @@ class BaseDriver(Component):
             # Release the lock
             self.release()
 
-    async def drive(self, obj: BaseTransaction) -> None:
+    async def drive(self, obj: T) -> None:
         """
         Placeholder driver, this should be overridden by a child class to match
         the signalling protocol of the interface's implementation.
